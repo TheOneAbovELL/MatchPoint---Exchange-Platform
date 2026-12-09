@@ -1,120 +1,163 @@
+<div align="center">
+
 # MatchPoint
 
-A simulated electronic exchange and order-management platform: a C++20 matching engine with a write-ahead log, a Go API, PostgreSQL read models, live WebSocket updates and a React trading terminal.
+**Deterministic C++20 Electronic Exchange & Order-Management Platform**
 
-**Everything is simulated.** There is no real money, no market connectivity and no financial advice, and nothing here claims regulatory compliance or high-frequency-trading performance.
+[![C++20](https://img.shields.io/badge/Engine-C%2B%2B20-00599C?style=flat-square&logo=cplusplus&logoColor=white)](docs/ENGINE_DESIGN.md)
+[![Go](https://img.shields.io/badge/Gateway-Go_API-00ADD8?style=flat-square&logo=go&logoColor=white)](docs/API_REFERENCE.md)
+[![React](https://img.shields.io/badge/Terminal-React_%2B_TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)](docs/DEMONSTRATION_GUIDE.md)
+[![PostgreSQL](https://img.shields.io/badge/Read_Models-PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)](docs/DATABASE_SCHEMA.md)
+[![gRPC](https://img.shields.io/badge/IPC-gRPC_%2B_Protobuf-244C5A?style=flat-square)](proto/)
 
-![Trading terminal](docs/demonstrations/screenshots/dark-trade.png)
+A high-integrity simulated electronic exchange featuring a single-writer C++20 matching engine with write-ahead logging, a Go gRPC/REST/WebSocket gateway, event-sourced PostgreSQL read models, and a real-time React trading terminal.
 
-## What it does
+[Architecture](#system-architecture) • [Quick Start](#quick-start-windows--wsl-2) • [Features](#core-capabilities) • [Testing & Benchmarks](#testing--benchmarks) • [Documentation](#technical-documentation)
 
-- Limit and market orders with GTC, IOC, FOK and GTD; cancel; partial fills; price-time priority
-- Market orders bounded by 5% price protection; self-trade prevention
-- Double-entry ledger with reservations, average-cost P/L and reconciliation
-- Write-ahead log with checksums, group commit, snapshots, deterministic recovery, durable idempotency
-- Registration, rotating sessions, account isolation, rate limiting, audit log
-- Live order book with gap detection and resynchronisation
-- Trading terminal, markets, orders, trades, portfolio and an administrator health screen
-- Prometheus metrics, a Grafana dashboard and structured JSON logs
+</div>
 
-## Architecture
+> **Disclaimer:** Everything in MatchPoint is strictly simulated. There is no real money, live market connectivity, or financial advice, and the system makes no claims of regulatory compliance or institutional HFT latency guarantees.
+
+<p align="center">
+  <img src="docs/demonstrations/screenshots/dark-trade.png" alt="MatchPoint Trading Terminal" width="100%" />
+</p>
+
+---
+
+## Core Capabilities
+
+| Domain | Capabilities & Guarantees |
+| :--- | :--- |
+| **Matching Engine** | Price-time priority order book supporting `Limit` and `Market` orders; `GTC`, `IOC`, `FOK`, and `GTD` time-in-force policies; partial fills; order cancellation; self-trade prevention; and **5% price-band protection** on market orders. |
+| **Double-Entry Accounting** | Strict balance reservations upon order entry, atomic settlement, average-cost P/L tracking, and continuous ledger reconciliation invariants. |
+| **Durability & Recovery** | Append-only Write-Ahead Log (WAL) with CRC checksums, group commit batching, point-in-time binary snapshots, deterministic state replay, and durable request idempotency. |
+| **Real-Time Market Data** | Live order book delta streaming over WebSockets with monotonic sequence numbers, client-side gap detection, and snapshot resynchronisation. |
+| **Security & Auth** | Account registration, rotating session tokens, strict account isolation, Redis-backed IP/user rate limiting, shared-token gRPC authentication, and immutable audit logs. |
+| **Terminal & Observability** | Multi-market trading UI (order entry, active orders, trade blotter, portfolio), administrator system-health console, Prometheus metrics, Grafana dashboards, and structured JSON logging. |
+
+---
+
+## System Architecture
+
+MatchPoint separates **authoritative state mutation** from **read-model projection**. The C++20 engine acts as a single-writer state machine that exclusively owns order books, matching logic, and account balances, emitting an ordered event stream consumed downstream by the Go API and PostgreSQL.
 
 ```mermaid
 flowchart LR
-  Browser["React + TypeScript"] -->|REST and WebSocket| API["Go API"]
-  API -->|gRPC with shared token| Engine["C++ matching engine<br/>single writer"]
-  Engine --> WAL[("write-ahead log<br/>+ snapshots")]
-  Engine -. event stream .-> API
-  API --> PG[("PostgreSQL<br/>identity + read models")]
-  API --> Redis[("Redis<br/>rate limits only")]
-  Prom["Prometheus"] -->|scrape| API
-  Grafana --> Prom
+  Browser["React + TypeScript<br/>Trading Terminal"] -->|REST & WebSocket| API["Go API Gateway"]
+  API -->|gRPC + Shared Token| Engine["C++20 Matching Engine<br/>(Single-Writer Core)"]
+  Engine --> WAL[("Write-Ahead Log<br/>+ Binary Snapshots")]
+  Engine -. Ordered Event Stream .-> API
+  API --> PG[("PostgreSQL<br/>Identity & Read Models")]
+  API --> Redis[("Redis<br/>Rate Limiting")]
+  Prom["Prometheus"] -->|Scrape /metrics| API
+  Grafana["Grafana"] --> Prom
 ```
 
-The engine alone decides matches and owns balances. PostgreSQL holds identity data and projections rebuilt from the engine's events.
+### Architectural Invariants
+* **Single Source of Truth:** Only the C++ engine decides trade matches and mutates balances; it has zero runtime dependency on external databases.
+* **Event-Sourced Projections:** PostgreSQL stores user credentials and materialized read models rebuilt deterministically from the engine's Protobuf event stream.
+* **Unified Wire & Storage Contract:** Definitions under `proto/` serve simultaneously as the gRPC service interface and the binary record format persisted in the WAL.
 
-## Running it on Windows
+---
 
-Prerequisites: WSL 2 with Ubuntu (tested on 26.04) and Node.js 22 on Windows (for the demo and tests).
+## Quick Start (Windows + WSL 2)
 
-- **Docker mode**: Docker Engine with Compose inside WSL, usable by your user. Nothing else is needed.
-- **Native mode** (no Docker): PostgreSQL server binaries in WSL. The first start downloads a private C++ and Go toolchain into `~/.matchpoint`; it needs no root and installs nothing system wide.
+### Prerequisites
+* **Windows:** PowerShell and **Node.js 22** (required for running end-to-end tests and the automated demo workload).
+* **WSL 2:** Ubuntu (tested on **26.04**) configured with **either**:
+  * **Docker Mode (Recommended):** Docker Engine with Compose accessible by your WSL user.
+  * **Native Mode (Zero-Root):** PostgreSQL server binaries installed in WSL. On first launch, the orchestrator automatically bootstraps an isolated C++ and Go toolchain into `~/.matchpoint` without requiring `sudo` or modifying system packages.
 
-Developing and running the test suites uses the native toolchain.
+### Lifecycle Commands
 
 ```powershell
+# Start the stack (auto-detects Docker Compose; falls back to native WSL processes)
 .\matchpoint.ps1 start
-```
 
-```powershell
+# Seed demo accounts and execute simulated market-making & order flow
 .\matchpoint.ps1 demo
-```
 
-```powershell
+# Gracefully stop all services and background processes
 .\matchpoint.ps1 stop
 ```
 
-`start` uses Docker Compose if the WSL user can reach Docker, and otherwise runs the same components as native processes. Both modes have been tested; see [test results](docs/testing/TEST_RESULTS.md) and [known limitations](docs/KNOWN_LIMITATIONS.md).
+> Both execution modes are verified against the integration suite. See [Test Results](docs/testing/TEST_RESULTS.md) and [Known Limitations](docs/KNOWN_LIMITATIONS.md) for parity details.
 
-| Address | What |
-|---|---|
-| http://localhost:3000 | Application |
-| http://localhost:8085 | API |
-| http://localhost:8085/swagger | API documentation |
-| http://localhost:9090 | Prometheus (Docker mode) |
-| http://localhost:3001 | Grafana (Docker mode) |
+### Service Endpoints
 
-The API uses 8085 because 8080 is commonly taken.
+| Service | Local URL | Notes |
+| :--- | :--- | :--- |
+| **Trading Terminal** | `http://localhost:3000` | React + TypeScript web interface |
+| **Go API Gateway** | `http://localhost:8085` | REST & WebSocket server (avoids common `:8080` conflicts) |
+| **Swagger / OpenAPI** | `http://localhost:8085/swagger` | Interactive REST API explorer |
+| **Prometheus** | `http://localhost:9090` | Metrics collector *(Docker mode)* |
+| **Grafana** | `http://localhost:3001` | Pre-provisioned operational dashboards *(Docker mode)* |
 
-## Accounts
+---
 
-Register in the application. Each new account receives 100,000.00 of simulated cash and 500 units of each of ALPHA, BETA, GAMMA and DELTA.
+## Default Accounts & Environments
 
-The first start creates `.env` with random secrets. `ADMIN_EMAIL` and `ADMIN_PASSWORD` there sign in to the System health screen. The demo script creates `maya@demo.matchpoint.test` and `tariq@demo.matchpoint.test` with `DEMO_PASSWORD`.
+On first startup, `.\matchpoint.ps1 start` generates a `.env` file populated with cryptographically random secrets:
 
-## Tests and benchmarks
+* **Trader Accounts:** Register directly via the web UI. Every new account is provisioned with **`100,000.00`** in simulated cash and **`500` units** each of **`ALPHA`**, **`BETA`**, **`GAMMA`**, and **`DELTA`**.
+* **Administrator Console:** Sign in using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env` to access the **System Health** screen.
+* **Demo Traders:** Running `.\matchpoint.ps1 demo` provisions `maya@demo.matchpoint.test` and `tariq@demo.matchpoint.test` (authenticated with `DEMO_PASSWORD` from `.env`).
+
+---
+
+## Testing & Benchmarks
+
+Developing and running the native unit/benchmark suites uses the local WSL toolchain.
 
 ```powershell
+# Run unit, integration, resilience, Docker, and end-to-end test suites
 .\matchpoint.ps1 test
-```
 
-```powershell
+# Run C++ engine throughput and latency micro-benchmarks
 .\matchpoint.ps1 bench
 ```
 
-The end-to-end, demo and Docker suites need the application running; the others start what they need. Results are in [docs/testing/TEST_RESULTS.md](docs/testing/TEST_RESULTS.md).
+> **Note:** The end-to-end, demo, and Docker test suites expect an active stack (`.\matchpoint.ps1 start`); unit and engine suites manage their own isolated fixtures. Detailed numbers are documented in [Test Results](docs/testing/TEST_RESULTS.md) and the [Performance Report](docs/PERFORMANCE_REPORT.md).
 
-## Documentation
+---
 
-| Document | Contents |
-|---|---|
-| [System architecture](docs/SYSTEM_ARCHITECTURE.md) | Components, ownership, request flow, failure behaviour |
-| [Engine design](docs/ENGINE_DESIGN.md) | Data structures, complexity, commit protocol |
-| [Matching rules](docs/MATCHING_RULES.md) | Order types, priority, lifecycle, rejections |
-| [Accounting model](docs/ACCOUNTING_MODEL.md) | Ledger, reservations, settlement, invariants |
-| [Event model](docs/EVENT_MODEL.md) | Events and WebSocket messages |
-| [Persistence and recovery](docs/PERSISTENCE_AND_RECOVERY.md) | Log and snapshot formats, crash behaviour |
-| [API reference](docs/API_REFERENCE.md) | Endpoints, errors, pagination, WebSocket protocol |
-| [Database schema](docs/DATABASE_SCHEMA.md) | Tables, constraints, rebuilding projections |
-| [Security](docs/SECURITY.md) | Threat model and known risks |
-| [Testing strategy](docs/TESTING_STRATEGY.md) | What each suite proves |
-| [Performance report](docs/PERFORMANCE_REPORT.md) | Measurements and optimisations |
-| [Deployment guide](docs/DEPLOYMENT_GUIDE.md) | Modes, configuration, operations |
-| [Engineering decisions](docs/ENGINEERING_DECISIONS.md) | Choices and alternatives |
-| [Known limitations](docs/KNOWN_LIMITATIONS.md) | What is missing or unverified |
-| [Demonstration guide](docs/DEMONSTRATION_GUIDE.md) | 5, 15 and 25 minute walkthroughs |
-| [Delivery report](docs/FINAL_ENGINEERING_DELIVERY_REPORT.md) | Summary and status |
+## Technical Documentation
 
-## Layout
+Full engineering specifications, operational runbooks, and verification reports live under `docs/`:
 
-```
-engine/          C++ engine: include/mp/{domain,orderbook,matching,ledger,persistence,rpc}, src, tests, benchmarks
-apps/api/        Go API
-apps/web/        React application
-proto/           gRPC contract, also the log's event format
-gen/             generated Go code
-database/        SQL migrations
-infrastructure/  scripts, Dockerfiles, Prometheus and Grafana configuration
-tests/           harness, integration, resilience, load, end-to-end
-docs/
+| Category | Document | Description |
+| :--- | :--- | :--- |
+| **Architecture & Core** | [System Architecture](docs/SYSTEM_ARCHITECTURE.md) | Service boundaries, ownership model, request lifecycles, and failure modes |
+| | [Engine Design](docs/ENGINE_DESIGN.md) | Order book data structures, algorithmic complexity, and group-commit protocol |
+| | [Matching Rules](docs/MATCHING_RULES.md) | Order types, time-in-force semantics, priority rules, and rejection codes |
+| | [Accounting Model](docs/ACCOUNTING_MODEL.md) | Double-entry ledger, fund reservations, settlement math, and invariants |
+| **Data & Protocols** | [Persistence & Recovery](docs/PERSISTENCE_AND_RECOVERY.md) | WAL framing, snapshot serialization, and crash-recovery replay |
+| | [Event Model](docs/EVENT_MODEL.md) | Domain event taxonomy and WebSocket delta/snapshot protocol |
+| | [API Reference](docs/API_REFERENCE.md) | REST endpoints, error envelopes, pagination, and WebSocket subscriptions |
+| | [Database Schema](docs/DATABASE_SCHEMA.md) | PostgreSQL tables, constraints, and projection rebuild procedures |
+| **Operations & Security** | [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) | Docker vs. native deployment modes, environment variables, and runbooks |
+| | [Security](docs/SECURITY.md) | Threat model, session rotation, rate limiting, and known risks |
+| **Verification & Walkthroughs** | [Testing Strategy](docs/TESTING_STRATEGY.md) | Coverage matrix across unit, integration, resilience, load, and E2E suites |
+| | [Performance Report](docs/PERFORMANCE_REPORT.md) | Benchmark methodology, latency percentiles, and engine optimizations |
+| | [Demonstration Guide](docs/DEMONSTRATION_GUIDE.md) | Structured 5-, 15-, and 25-minute platform walkthroughs |
+| | [Engineering Decisions](docs/ENGINEERING_DECISIONS.md) | Trade-off analysis behind key architectural and language choices |
+| | [Known Limitations](docs/KNOWN_LIMITATIONS.md) | Explicit scope boundaries and unverified edge cases |
+| | [Final Delivery Report](docs/FINAL_ENGINEERING_DELIVERY_REPORT.md) | Project completion summary and verification status |
+
+---
+
+## Repository Layout
+
+```text
+MatchPoint/
+├── engine/          # C++20 core: include/mp/{domain,orderbook,matching,ledger,persistence,rpc}, src, tests, benchmarks
+├── apps/
+│   ├── api/         # Go REST/WebSocket gateway, gRPC client, auth, and PostgreSQL projectors
+│   └── web/         # React + TypeScript trading terminal and admin console
+├── proto/           # Canonical Protobuf definitions (gRPC contract & WAL event schema)
+├── gen/             # Generated Go Protobuf and gRPC stubs
+├── database/        # PostgreSQL schema migrations
+├── infrastructure/  # Dockerfiles, Compose manifests, Prometheus & Grafana configs, orchestration scripts
+├── tests/           # Cross-service harness, integration, resilience, load, and E2E suites
+└── docs/            # Architecture specs, benchmark reports, walkthroughs, and screenshots
 ```
