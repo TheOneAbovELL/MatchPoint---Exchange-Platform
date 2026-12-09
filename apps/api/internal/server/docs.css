@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.45; }
+body { margin: 0; padding: 24px; }
+main { max-width: 960px; margin: 0 auto; }
+details { border: 1px solid #8884; border-radius: 6px; margin: 8px 0; padding: 8px 12px; }
+summary { cursor: pointer; }
+.method { display: inline-block; width: 56px; font-weight: 700; }
+.GET { color: #2a8f5c; }
+.POST { color: #3b6fd4; }
+code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+pre { overflow-x: auto; background: #8881; padding: 8px; border-radius: 4px; }

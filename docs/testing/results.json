@@ -1,0 +1,212 @@
+{
+  "engine-unit": {
+    "command": "build-engine.sh test && engine_tests --gtest_filter='*'",
+    "date": "2026-12-09 03:54",
+    "status": "PASSED",
+    "passed": 71,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 20.2,
+    "note": ""
+  },
+  "engine-asan-ubsan": {
+    "command": "build-engine.sh sanitize && engine_tests --gtest_filter='*'",
+    "date": "2026-12-09 03:55",
+    "status": "PASSED",
+    "passed": 71,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 66.0,
+    "note": ""
+  },
+  "engine-tsan": {
+    "command": "build-engine.sh tsan && setarch \"$(uname -m)\" -R engine_tests --gtest_filter='Concurrency.*:Matching.*:Accounting.*:Recovery.*'",
+    "date": "2026-12-09 03:55",
+    "status": "PASSED",
+    "passed": 54,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 14.8,
+    "note": ""
+  },
+  "engine-randomised-extended": {
+    "command": "build-engine.sh test && MP_RANDOM_SEEDS=40 MP_RANDOM_STEPS=4000 engine_tests --gtest_filter='Randomised.*'",
+    "date": "2026-12-09 03:56",
+    "status": "PASSED",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 65.6,
+    "note": "40 seeds x 4,000 commands, checked after every command"
+  },
+  "cpp-static": {
+    "command": "clang-format --dry-run -Werror + cppcheck over engine/",
+    "date": "2026-12-09 03:56",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 6.0,
+    "note": ""
+  },
+  "go-lint": {
+    "command": "gofmt -l && go vet",
+    "date": "2026-12-09 03:57",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 24.9,
+    "note": ""
+  },
+  "go-unit": {
+    "command": "go test -count=1 ./apps/api/...",
+    "date": "2026-12-09 03:57",
+    "status": "PASSED",
+    "passed": 19,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 14.9,
+    "note": ""
+  },
+  "integration": {
+    "command": "go test -count=1 -p 1 -tags integration ./tests/integration ./apps/api/internal/projection",
+    "date": "2026-12-09 03:58",
+    "status": "PASSED",
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 45.3,
+    "note": "real engine, PostgreSQL, Redis and API"
+  },
+  "resilience": {
+    "command": "go test -count=1 ./tests/resilience",
+    "date": "2026-12-09 03:59",
+    "status": "PASSED",
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 88.2,
+    "note": ""
+  },
+  "web-lint": {
+    "command": "npx eslint .",
+    "date": "2026-12-09 04:00",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 14.3,
+    "note": ""
+  },
+  "web-typecheck": {
+    "command": "npx tsc -b",
+    "date": "2026-12-09 04:00",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 11.2,
+    "note": ""
+  },
+  "web-unit": {
+    "command": "npx vitest run",
+    "date": "2026-12-09 04:00",
+    "status": "PASSED",
+    "passed": 36,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 14.9,
+    "note": ""
+  },
+  "web-build": {
+    "command": "npm run build",
+    "date": "2026-12-09 04:00",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 11.6,
+    "note": ""
+  },
+  "deploy-files": {
+    "command": "check-deploy.sh (compose config, image tags, Dockerfile build steps without Docker)",
+    "date": "2026-12-09 04:03",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 80.8,
+    "note": "static and native-equivalent checks only; containers are not built or run"
+  },
+  "dependency-scan": {
+    "command": "govulncheck ./apps/api/... && npm audit",
+    "date": "2026-12-09 04:06",
+    "status": "PASSED",
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "seconds": 25.4,
+    "note": "a clean scan means no *known* advisories, not that the software is secure"
+  },
+  "end-to-end-docker": {
+    "command": "npx playwright test (against the running stack)",
+    "date": "2026-12-09 04:02",
+    "status": "PASSED",
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 86.8,
+    "note": ""
+  },
+  "demo-docker": {
+    "command": "node infrastructure/scripts/demo.mjs",
+    "date": "2026-12-09 04:02",
+    "status": "PASSED",
+    "passed": 13,
+    "failed": 0,
+    "skipped": null,
+    "seconds": 4.7,
+    "note": "counts are verified checks inside the script"
+  },
+  "docker-runtime": {
+    "command": "python infrastructure/scripts/check-docker.py",
+    "date": "2026-12-09 04:06",
+    "status": "PASSED",
+    "passed": 30,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 149.4,
+    "note": "restarts the stack once; checks exposure, persistence, monitoring"
+  },
+  "end-to-end-native": {
+    "command": "npx playwright test (against the running stack)",
+    "date": "2026-12-09 04:12",
+    "status": "PASSED",
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 74.5,
+    "note": ""
+  },
+  "demo-native": {
+    "command": "node infrastructure/scripts/demo.mjs",
+    "date": "2026-12-09 04:12",
+    "status": "PASSED",
+    "passed": 13,
+    "failed": 0,
+    "skipped": null,
+    "seconds": 4.6,
+    "note": "counts are verified checks inside the script"
+  },
+  "end-to-end-docker-msedge": {
+    "command": "npx playwright test (against the running stack)",
+    "date": "2026-12-09 03:52",
+    "status": "PASSED",
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 89.8,
+    "note": ""
+  }
+}

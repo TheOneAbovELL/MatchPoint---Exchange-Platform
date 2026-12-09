@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+
+/* Colours are variables so both themes share every class. Contrast of text on
+   its background is at least 4.5:1 in both. */
+:root,
+[data-theme='dark'] {
+  --bg: #0b0e13;
+  --panel: #11161d;
+  --raised: #171d26;
+  --line: #252d39;
+  --text: #e6e9ef;
+  --muted: #98a3b3;
+  --accent: #6ea8fe;
+  --accent-ink: #08111f;
+  --up: #4cc38a;
+  --down: #ff7b7b;
+  --warn: #e8b04b;
+  --up-wash: rgb(76 195 138 / 0.14);
+  --down-wash: rgb(255 123 123 / 0.14);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --raised: #eef1f5;
+  --line: #d5dbe3;
+  --text: #121821;
+  --muted: #525d6d;
+  --accent: #1a56c4;
+  --accent-ink: #ffffff;
+  --up: #0a6e44;
+  --down: #b4232a;
+  --warn: #855700;
+  --up-wash: rgb(10 110 68 / 0.1);
+  --down-wash: rgb(180 35 42 / 0.1);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-warn: var(--warn);
+  --color-up-wash: var(--up-wash);
+  --color-down-wash: var(--down-wash);
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Shared building blocks, declared as utilities so they compose with others. */
+@utility num {
+  @apply text-right font-mono tabular-nums;
+}
+@utility field {
+  @apply w-full rounded border border-line bg-bg px-2.5 py-1.5 text-text placeholder:text-muted disabled:opacity-60;
+}
+@utility label {
+  @apply mb-1 block text-xs font-medium text-muted;
+}
+@utility btn {
+  @apply inline-flex cursor-pointer items-center justify-center rounded border border-line bg-raised px-3 py-1.5 text-sm font-medium text-text transition-colors hover:border-muted disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn border-accent bg-accent text-accent-ink hover:border-accent hover:brightness-110;
+}
+@utility btn-small {
+  @apply btn px-2 py-0.5 text-xs;
+}
+@utility data-table {
+  @apply w-full border-collapse text-[13px];
+  & th {
+    @apply sticky top-0 border-b border-line bg-panel px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap text-muted;
+  }
+  & th.num {
+    @apply text-right font-sans;
+  }
+  & td {
+    @apply border-b border-line/60 px-2.5 py-1 whitespace-nowrap;
+  }
+}
+
+@keyframes flash {
+  from {
+    background: var(--raised);
+  }
+}
+.flash {
+  animation: flash 0.8s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash,
+  .animate-pulse {
+    animation: none !important;
+  }
+}

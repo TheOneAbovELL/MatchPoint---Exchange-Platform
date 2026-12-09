@@ -1,0 +1,104 @@
+# Quality gates. Any failing job blocks a release.
+# This workflow has not been executed: the project has not been published.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        flavour: [test, sanitize, tsan]
+    steps:
+      - name: Install toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates g++ cmake ninja-build util-linux \
+            libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc libgtest-dev libgmock-dev \
+            clang-format cppcheck
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: |
+          case "${{ matrix.flavour }}" in
+            test)     args="-DCMAKE_BUILD_TYPE=Release -DMP_FAULT_INJECTION=ON" ;;
+            sanitize) args="-DCMAKE_BUILD_TYPE=Debug -DMP_SANITIZE=ON -DMP_FAULT_INJECTION=ON" ;;
+            tsan)     args="-DCMAKE_BUILD_TYPE=RelWithDebInfo -DMP_TSAN=ON -DMP_FAULT_INJECTION=ON" ;;
+          esac
+          cmake -S engine -B build -G Ninja $args
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+        if: matrix.flavour != 'tsan'
+      - run: setarch "$(uname -m)" -R ./build/engine_tests --gtest_filter='Concurrency.*:Matching.*:Accounting.*:Recovery.*'
+        if: matrix.flavour == 'tsan'
+      - name: Format and static analysis
+        if: matrix.flavour == 'test'
+        run: |
+          cd engine
+          find include src tests tools benchmarks -name '*.cpp' -o -name '*.hpp' | xargs clang-format --dry-run -Werror
+          cppcheck --quiet --error-exitcode=1 --std=c++20 --language=c++ --enable=warning,performance,portability \
+            --inline-suppr --suppress=missingIncludeSystem --suppress=missingInclude -I include src include
+
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format and vet
+        run: |
+          test -z "$(gofmt -l apps database tests)"
+          go vet -tags integration ./apps/api/... ./database/... ./gen/... ./tests/...
+      - run: go test ./apps/api/...
+      - name: Dependency scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./apps/api/...
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  system:
+    # Integration, resilience and browser tests against the container deployment.
+    runs-on: ubuntu-24.04
+    needs: [engine, backend, web]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash infrastructure/scripts/init-env.sh
+      - run: docker compose up -d --build --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: tests/e2e
+      - name: Browser tests
+        working-directory: tests/e2e
+        env:
+          E2E_RESTART_ENGINE: docker compose -f ../../docker-compose.yml restart engine
+        run: npx playwright test
+      - if: failure()
+        run: docker compose logs --tail 200
